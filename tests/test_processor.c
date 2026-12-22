@@ -185,6 +185,25 @@ START_TEST(read_checks_max_length) {
 }
 END_TEST
 
+static const char *const malformed[] = {
+    "mess=01\n" MASK,                       // no length, payload and CRC
+    "mess=01051111111185486D6F\n" MASK,     // length is greater than payload
+    "mess=01031111111185486D6F\n" MASK,     // length is less than payload
+    "mess=01041111111185486D6FAA\n" MASK,   // extra byte after CRC
+    "mess=01041111111185486D6FZZ\n" MASK,   // not hex after CRC
+    MESS_1 "mask=010203040\n",              // mask is longer than 32 bits
+};
+
+// Malformed lines are rejected
+START_TEST(read_rejects_malformed) {
+    FILE *file = file_with(malformed[_i]);
+    DataUnit unit;
+
+    ck_assert_int_eq(read_pair(file, &unit), -1);
+    fclose(file);
+}
+END_TEST
+
 static Suite *processor_suite(void) {
     Suite *suite = suite_create("processor");
     TCase *crc = tcase_create("crc32");
@@ -218,6 +237,7 @@ static Suite *io_suite(void) {
     tcase_add_test(read, read_rejects_extra_mask);
     tcase_add_test(read, read_last_message_without_mask);
     tcase_add_test(read, read_checks_max_length);
+    tcase_add_loop_test(read, read_rejects_malformed, 0, sizeof(malformed) / sizeof(malformed[0]));
     suite_add_tcase(suite, read);
     return suite;
 }

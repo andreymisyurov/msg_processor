@@ -1,60 +1,81 @@
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <regex.h>
 
 #include "data_processor.h"
 #include "io.h"
 
-#define MESSAGE_REGEX "^mess=([0-9A-Fa-f]+)"
-#define MASK_REGEX "^mask=([0-9A-Fa-f]{8})"
+static int hex_digit(char c) {
+    if (c >= '0' && c <= '9') {
+        return c - '0';
+    }
+    if (c >= 'A' && c <= 'F') {
+        return c - 'A' + 10;
+    }
+    if (c >= 'a' && c <= 'f') {
+        return c - 'a' + 10;
+    }
+    return -1;
+}
 
-static uint8_t hex_to_uint8(const char* hex_str) {
-    return (uint8_t)strtol(hex_str, NULL, 16);
+// Converts hex text to exactly count bytes: 0 on success, -1 on a non-hex character
+static int parse_hex(const char* hex, uint8_t* bytes, unsigned count) {
+    for (unsigned i = 0; i < count; ++i) {
+        int high = hex_digit(hex[i * 2]);
+        if (high < 0) {
+            return -1;
+        }
+        int low = hex_digit(hex[i * 2 + 1]);
+        if (low < 0) {
+            return -1;
+        }
+        bytes[i] = (uint8_t)(high << 4 | low);
+    }
+    return 0;
+}
+
+static bool is_line_end(const char* text) {
+    return text[strspn(text, "\r\n")] == '\0';
 }
 
 static int parse_message(const char* line, Message* msg) {
-    regex_t regex;
-    regmatch_t pmatch[2];
-    regcomp(&regex, MESSAGE_REGEX, REG_EXTENDED);
-    int no_match = regexec(&regex, line, 2, pmatch, 0);
-    regfree(&regex);
-    if (no_match) {
+    uint8_t header[2] = {0};
+    uint8_t crc[4] = {0};
+
+    if (0 != strncmp(line, "mess=", 5)) {
         return -1;
     }
+    const char* hex = line + 5;
 
-    const char* hex = line + pmatch[1].rm_so;
-    sscanf(hex, "%2hhx%2hhx", &msg->type, &msg->length);
+    if (0 != parse_hex(hex, header, 2)) {
+        return -1;
+    }
+    msg->type = header[0];
+    msg->length = header[1];
     if (msg->length > PAYLOAD_MAX) {
         return -1;
     }
     hex += 4;
 
-    for (int i = 0; i < msg->length; ++i, hex += 2) {
-        msg->payload[i] = hex_to_uint8((char[]){ hex[0], hex[1], '\0' });
+    if (0 != parse_hex(hex, msg->payload, msg->length)) {
+        return -1;
     }
+    hex += msg->length * 2;
 
-    msg->crc32 = 0;
-    for (int i = 0; i < 8; ++i, ++hex) {
-        msg->crc32 = (msg->crc32 << 4) | hex_to_uint8((char[]){ *hex, '\0' });
+    if (0 != parse_hex(hex, crc, 4) || !is_line_end(hex + 8)) {
+        return -1;
     }
+    msg->crc32 = (uint32_t)crc[0] << 24 | (uint32_t)crc[1] << 16 |
+                 (uint32_t)crc[2] << 8 | crc[3];
     return 0;
 }
 
 static int parse_mask(const char* line, uint8_t mask[4]) {
-    regex_t regex;
-    regmatch_t pmatch[2];
-    regcomp(&regex, MASK_REGEX, REG_EXTENDED);
-    int no_match = regexec(&regex, line, 2, pmatch, 0);
-    regfree(&regex);
-    if (no_match) {
+    if (0 != strncmp(line, "mask=", 5)) {
         return -1;
     }
-
-    const char* hex = line + pmatch[1].rm_so;
-    for (int i = 0; i < 4; ++i, hex += 2) {
-        mask[i] = hex_to_uint8((char[]){ hex[0], hex[1], '\0' });
+    if (0 != parse_hex(line + 5, mask, 4) || !is_line_end(line + 13)) {
+        return -1;
     }
     return 0;
 }
