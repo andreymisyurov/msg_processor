@@ -10,7 +10,7 @@
 
 int main() {
     set_log_file("log.txt");
-    if (parse_file("data_in.txt", handle_msg) != 0) {
+    if (parse_file("data_in.txt") != 0) {
         log_message(LOG_LEVEL_ERROR, "error: Could not process data.");
         exit(EXIT_FAILURE);
     }

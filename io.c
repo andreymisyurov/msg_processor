@@ -12,6 +12,8 @@
 #define MESSAGE_REGEX "^mess=([0-9A-Fa-f]+)"
 #define MASK_REGEX "^mask=([0-9A-Fa-f]{8})"
 
+enum { LINE_MESSAGE = 1, LINE_MASK = 2 };
+
 static uint8_t hex_to_uint8(const char* hex_str) {
     return (uint8_t)strtol(hex_str, NULL, 16);
 }
@@ -38,14 +40,14 @@ int handle_msg(const char* line, DataUnit* value) {
             uint8_t hex_value = hex_to_uint8((char[]){*message, '\0'});
             value->msg.crc32 = (value->msg.crc32 << 4) | hex_value;
         }
-        result = 1;
+        result = LINE_MESSAGE;
     } 
     else if (regexec(&mask_regex, line, 2, pmatch, 0) == 0) {        
         const char* mask = line + pmatch[1].rm_so;
         for (int i = 0; i < 4; ++i, mask += 2) {
             value->mask[i] = hex_to_uint8((char[]){ mask[0], mask[1], '\0' });
         }
-        result = 2;
+        result = LINE_MASK;
     } 
     else {
         log_message(LOG_LEVEL_WARNING, "warn: Undefined line: %s", line);
@@ -57,23 +59,47 @@ int handle_msg(const char* line, DataUnit* value) {
     return result;
 }
 
-int parse_file(const char* filename, line_handler_func handler) {
+int read_pair(FILE* file, DataUnit* unit) {
+    char line[BUFFER_LEN];
+    DataUnit pair = {0};
+
+    if (!fgets(line, sizeof(line), file)) {
+        return 0;
+    }
+    if (handle_msg(line, &pair) != LINE_MESSAGE) {
+        return -1;
+    }
+
+    long second_line = ftell(file);
+    if (!fgets(line, sizeof(line), file)) {
+        return -1;
+    }
+    int line_type = handle_msg(line, &pair);
+    if (line_type == LINE_MESSAGE) {
+        fseek(file, second_line, SEEK_SET);
+    }
+    if (line_type != LINE_MASK) {
+        return -1;
+    }
+
+    *unit = pair;
+    return 1;
+}
+
+int parse_file(const char* filename) {
     FILE* input_file = fopen(filename, "r");
     if (input_file == NULL) {
         log_message(LOG_LEVEL_ERROR, "error: Can not open this file: %s.\n", filename);
         return -1;
     }
 
-    char line[BUFFER_LEN] = {0};
-    DataUnit elem = {};
-
-    for ( ; fgets(line, sizeof(line), input_file); ) {
-        int check_result_1, check_result_2;
-        check_result_1 = handler(line, &elem);
-        if (fgets(line, sizeof(line), input_file)) {
-            check_result_2 = handler(line, &elem);
+    DataUnit elem;
+    for (;;) {
+        int result = read_pair(input_file, &elem);
+        if (result == 0) {
+            break;
         }
-        if (check_result_1 < 0 || check_result_2 < 0 || check_result_1 == check_result_2) {
+        if (result < 0) {
             log_message(LOG_LEVEL_ERROR, "error: Incorect input data.");
             abort();
         }

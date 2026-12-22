@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "data_processor.h"
+#include "io.h"
 
 // CRC of the sample payload matches the known value
 START_TEST(crc_of_sample_data) {
@@ -87,6 +88,82 @@ START_TEST(process_rejects_bad_crc) {
 }
 END_TEST
 
+#define MESS_1 "mess=01041111111185486D6F\n"
+#define MESS_2 "mess=020422222222475CA0E5\n"
+#define MASK "mask=01020304\n"
+
+static FILE *file_with(const char *text) {
+    FILE *file = tmpfile();
+    ck_assert_ptr_nonnull(file);
+    fputs(text, file);
+    rewind(file);
+    return file;
+}
+
+// Pairs are read in file order, then end of file is reported
+START_TEST(read_pairs_in_order) {
+    FILE *file = file_with(MESS_1 MASK MESS_2 MASK);
+    const uint8_t mask[4] = {0x01, 0x02, 0x03, 0x04};
+    DataUnit unit;
+
+    ck_assert_int_eq(read_pair(file, &unit), 1);
+    ck_assert_uint_eq(unit.msg.type, 0x01);
+    ck_assert_mem_eq(unit.mask, mask, sizeof(mask));
+    ck_assert_int_eq(read_pair(file, &unit), 1);
+    ck_assert_uint_eq(unit.msg.type, 0x02);
+    ck_assert_int_eq(read_pair(file, &unit), 0);
+    fclose(file);
+}
+END_TEST
+
+// Empty file is just the end of file, not an error
+START_TEST(read_empty_file) {
+    FILE *file = file_with("");
+    DataUnit unit;
+
+    ck_assert_int_eq(read_pair(file, &unit), 0);
+    fclose(file);
+}
+END_TEST
+
+// Message without a mask is an error, but the next pair is still read
+START_TEST(read_recovers_after_missing_mask) {
+    FILE *file = file_with(MESS_1 MESS_2 MASK);
+    DataUnit unit;
+
+    ck_assert_int_eq(read_pair(file, &unit), -1);
+    ck_assert_int_eq(read_pair(file, &unit), 1);
+    ck_assert_uint_eq(unit.msg.type, 0x02);
+    fclose(file);
+}
+END_TEST
+
+// Extra mask is an error, unit is left unchanged and the next pair is still read
+START_TEST(read_rejects_extra_mask) {
+    FILE *file = file_with(MESS_1 MASK MASK MESS_2 MASK);
+    DataUnit unit;
+
+    ck_assert_int_eq(read_pair(file, &unit), 1);
+    const DataUnit before = unit;
+    ck_assert_int_eq(read_pair(file, &unit), -1);
+    ck_assert_mem_eq(&unit, &before, sizeof(unit));
+    ck_assert_int_eq(read_pair(file, &unit), 1);
+    ck_assert_uint_eq(unit.msg.type, 0x02);
+    fclose(file);
+}
+END_TEST
+
+// Last message without a mask is an error, then end of file
+START_TEST(read_last_message_without_mask) {
+    FILE *file = file_with(MESS_1);
+    DataUnit unit;
+
+    ck_assert_int_eq(read_pair(file, &unit), -1);
+    ck_assert_int_eq(read_pair(file, &unit), 0);
+    fclose(file);
+}
+END_TEST
+
 static Suite *processor_suite(void) {
     Suite *suite = suite_create("processor");
     TCase *crc = tcase_create("crc32");
@@ -110,8 +187,22 @@ static Suite *processor_suite(void) {
     return suite;
 }
 
+static Suite *io_suite(void) {
+    Suite *suite = suite_create("io");
+    TCase *read = tcase_create("read_pair");
+
+    tcase_add_test(read, read_pairs_in_order);
+    tcase_add_test(read, read_empty_file);
+    tcase_add_test(read, read_recovers_after_missing_mask);
+    tcase_add_test(read, read_rejects_extra_mask);
+    tcase_add_test(read, read_last_message_without_mask);
+    suite_add_tcase(suite, read);
+    return suite;
+}
+
 int main(void) {
     SRunner *runner = srunner_create(processor_suite());
+    srunner_add_suite(runner, io_suite());
 
     srunner_run_all(runner, CK_NORMAL);
     int failed = srunner_ntests_failed(runner);
