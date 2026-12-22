@@ -1,5 +1,5 @@
 all:
-	cc -std=c11 -Wall -Werror -Wextra -g -o program.out main.c io.c data_processor.c logger.c
+	cc -std=c11 -Wall -Werror -Wextra -O2 -o program.out main.c io.c data_processor.c logger.c
 
 test:
 	cc -std=c11 -Wall -Werror -Wextra -g -I. -o test.out tests/test_processor.c data_processor.c io.c $$(pkg-config --cflags --libs check)
