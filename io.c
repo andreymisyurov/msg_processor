@@ -16,10 +16,6 @@ static uint8_t hex_to_uint8(const char* hex_str) {
     return (uint8_t)strtol(hex_str, NULL, 16);
 }
 
-static uint32_t hex_to_uint32(const char* hex_str) {
-    return (uint32_t)strtol(hex_str, NULL, 16);
-}
-
 int handle_msg(const char* line, DataUnit* value) {
     int result = -1;
     regex_t message_regex, mask_regex;
@@ -45,7 +41,10 @@ int handle_msg(const char* line, DataUnit* value) {
         result = 1;
     } 
     else if (regexec(&mask_regex, line, 2, pmatch, 0) == 0) {        
-        value->mask = hex_to_uint32(line + pmatch[1].rm_so);
+        const char* mask = line + pmatch[1].rm_so;
+        for (int i = 0; i < 4; ++i, mask += 2) {
+            value->mask[i] = hex_to_uint8((char[]){ mask[0], mask[1], '\0' });
+        }
         result = 2;
     } 
     else {

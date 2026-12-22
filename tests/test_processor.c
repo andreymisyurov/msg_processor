@@ -35,10 +35,23 @@ START_TEST(padding_keeps_aligned_length) {
 }
 END_TEST
 
+START_TEST(mask_applied_to_even_tetrads) {
+    DataUnit unit = {.msg.length = 12, .mask = {0x01, 0x02, 0x03, 0x04}};
+    const uint8_t expected[12] = {0x01, 0x02, 0x03, 0x04,
+                                  0x00, 0x00, 0x00, 0x00,
+                                  0x01, 0x02, 0x03, 0x04};
+
+    apply_mask_to_tetrads(&unit);
+
+    ck_assert_mem_eq(unit.msg.payload, expected, sizeof(expected));
+}
+END_TEST
+
 static Suite *processor_suite(void) {
     Suite *suite = suite_create("processor");
     TCase *crc = tcase_create("crc32");
     TCase *padding = tcase_create("padding");
+    TCase *mask = tcase_create("mask");
 
     tcase_add_test(crc, crc_of_sample_data);
     suite_add_tcase(suite, crc);
@@ -46,6 +59,9 @@ static Suite *processor_suite(void) {
     tcase_add_test(padding, padding_adds_zeros);
     tcase_add_test(padding, padding_keeps_aligned_length);
     suite_add_tcase(suite, padding);
+
+    tcase_add_test(mask, mask_applied_to_even_tetrads);
+    suite_add_tcase(suite, mask);
     return suite;
 }
 

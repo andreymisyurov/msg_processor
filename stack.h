@@ -12,7 +12,7 @@ typedef struct Message {
 
 typedef struct DataUnit {
     Message msg;
-    uint32_t mask;
+    uint8_t mask[4];
 } DataUnit;
 
 typedef struct Node {

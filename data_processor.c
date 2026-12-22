@@ -5,11 +5,6 @@
 
 #define POLYNOMIAL 0x04C11DB7
 
-typedef union {
-    uint32_t mask_value;
-    uint8_t mask_bytes[4];
-} MaskUnion;
-
 bool cmp_crc32(const DataUnit* data_unit) {
     return data_unit->msg.crc32 != calculate_crc32(get_stack_instance()->top->unit->msg.payload,
                                                 get_stack_instance()->top->unit->msg.length);
@@ -38,15 +33,13 @@ uint32_t calculate_crc32(const uint8_t *data, unsigned length) {
 
 
 void apply_mask_to_tetrads(DataUnit* data_unit) {
-    MaskUnion mask;
-    mask.mask_value = data_unit->mask;
     assert(data_unit->msg.length % 4 == 0);
     unsigned num_tetrads = data_unit->msg.length / 4;
 
     for (unsigned t = 0; t < num_tetrads; ++t) {
         if (t % 2 == 0) {
             for (unsigned b = 0; b < 4; ++b) {
-                data_unit->msg.payload[t * 4 + b] ^= mask.mask_bytes[b];
+                data_unit->msg.payload[t * 4 + b] ^= data_unit->mask[b];
             }
         }
     }
