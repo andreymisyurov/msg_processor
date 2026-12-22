@@ -17,12 +17,10 @@ int main() {
     DataUnit initial_data;
     memcpy(&initial_data, get_stack_instance()->top->unit, sizeof(DataUnit));
 
-    if(cmp_crc32(get_stack_instance()->top->unit)) {
+    if (process_pair(get_stack_instance()->top->unit) != 0) {
         log_message(LOG_LEVEL_ERROR, "error: CRC-32 mismatch! Possible data corruption.");
         exit(EXIT_FAILURE);
     }
-    add_padding(get_stack_instance()->top->unit);
-    apply_mask_to_tetrads(get_stack_instance()->top->unit);
 
     write_results_to_file(get_stack_instance()->top->unit, &initial_data, "data_out.txt");
 
