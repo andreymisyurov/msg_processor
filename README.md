@@ -3,6 +3,8 @@
 A C program. It reads messages and masks in hex, checks the CRC-32, applies
 the mask to the data and writes the result to a file.
 
+The text of the task is in [TASK.md](TASK.md).
+
 ## Build and run
 
 ```

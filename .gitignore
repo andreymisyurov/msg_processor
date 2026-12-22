@@ -57,3 +57,6 @@ log.txt
 # Coverage data
 *.gcno
 *.gcda
+
+# macOS
+.DS_Store
