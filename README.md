@@ -10,6 +10,8 @@ make            # build program.out
 ./program.out   # read data_in.txt, write data_out.txt and log.txt
 make test       # run the unit tests
 make coverage   # run the unit tests and show line coverage
+make valgrind   # run the tests and the program under valgrind (Linux only)
+make docker     # do all checks in a Linux container
 make clean
 ```
 
@@ -81,30 +83,32 @@ A mask line must come after each message line. If it does not, the program
 writes one error and continues from the next line. So one lost line does
 not break the pairs after it.
 
-## Decisions where the task is not clear
-
-- **CRC-32 variant.** The task gives the polynomial `0x04C11DB7` and the
-  initial value `0xFFFFFFFF`. The program takes the highest bit first and
-  inverts the result. This variant is known as CRC-32/BZIP2: the CRC of
-  `"123456789"` is `FC891918`. The example message fits this variant.
-- **The CRC-32 covers only the data**, not the type and length bytes.
-- **Length** is the number of data bytes. It does not count type, length
-  and CRC-32.
-- **A tetrad is 4 bytes.** The program counts tetrads from 0, so the mask
-  goes to tetrads 0, 2, 4 and so on.
-- **The mask is applied with XOR**, in the same byte order as in the file:
-  the mask `01020304` changes a tetrad with the bytes `01 02 03 04`.
-- **Padding zeros** go to the end of the data. The new length and the new
-  CRC-32 include them.
-- **A length above 252** is an error, because the data takes bytes 2...253
-  of the message.
-
 ## Tests
 
 `make test` runs 22 checks: CRC-32, padding, mask, input parsing and output
 format. `make coverage` shows 100% line coverage for `io.c` and
 `data_processor.c`. `main.c` and the logger have no unit tests. They were
 checked by running the program.
+
+## Docker
+
+```
+make docker
+```
+
+This command needs Docker. It builds a Debian 13 image for Linux amd64. Then
+it runs the unit tests and valgrind in a container and opens a shell there.
+Type `exit` to leave the container.
+
+These checks were done in Docker:
+
+| Platform                         | Result                            |
+|----------------------------------|-----------------------------------|
+| Linux amd64, gcc 14              | no warnings, 22 of 22 checks pass |
+| Linux amd64, valgrind            | no errors, no memory leaks        |
+| Linux s390x (big endian), QEMU   | 22 of 22 checks pass              |
+
+On s390x the program gives the same output as on a little endian computer.
 
 ## Performance
 

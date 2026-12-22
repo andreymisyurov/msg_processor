@@ -10,7 +10,15 @@ coverage: clean
 	./test.out
 	gcov -n *.gcda
 
+valgrind: all test
+	CK_FORK=no valgrind --leak-check=full --error-exitcode=1 ./test.out
+	valgrind --leak-check=full --error-exitcode=1 ./program.out
+
+docker:
+	docker build --platform linux/amd64 -t msg_processor .
+	docker run --rm -it --platform linux/amd64 msg_processor sh -c 'make valgrind; exec bash'
+
 clean:
 	rm -rf *.out *.dSYM *.gcno *.gcda
 
-.PHONY: all test coverage clean
+.PHONY: all test coverage valgrind docker clean

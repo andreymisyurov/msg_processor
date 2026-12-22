@@ -1,0 +1,7 @@
+.git
+*.out
+*.dSYM
+*.gcno
+*.gcda
+log.txt
+data_out.txt
