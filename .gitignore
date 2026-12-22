@@ -53,3 +53,7 @@ dkms.conf
 
 # Program log
 log.txt
+
+# Coverage data
+*.gcno
+*.gcda
