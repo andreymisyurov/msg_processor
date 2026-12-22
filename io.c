@@ -7,7 +7,6 @@
 #include "data_processor.h"
 #include "io.h"
 #include "logger.h"
-#include "stack.h"
 
 #define MESSAGE_REGEX "^mess=([0-9A-Fa-f]+)"
 #define MASK_REGEX "^mask=([0-9A-Fa-f]{8})"

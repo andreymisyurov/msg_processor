@@ -1,8 +1,20 @@
 #ifndef PROCESSOR_H
 #define PROCESSOR_H
 
-#include "stack.h"
 #include <stdbool.h>
+#include <stdint.h>
+
+typedef struct Message {
+    uint8_t type;
+    uint8_t length;
+    uint8_t payload[254];
+    uint32_t crc32;
+} Message;
+
+typedef struct DataUnit {
+    Message msg;
+    uint8_t mask[4];
+} DataUnit;
 
 uint32_t calculate_crc32(const uint8_t *data, unsigned length);
 bool cmp_crc32(const DataUnit* data_unit);
