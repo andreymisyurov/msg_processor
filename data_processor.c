@@ -3,6 +3,13 @@
 
 #include "data_processor.h"
 
+#define POLYNOMIAL 0x04C11DB7
+
+typedef union {
+    uint32_t mask_value;
+    uint8_t mask_bytes[4];
+} MaskUnion;
+
 bool cmp_crc32(const DataUnit* data_unit) {
     return data_unit->msg.crc32 != calculate_crc32(get_stack_instance()->top->unit->msg.payload,
                                                 get_stack_instance()->top->unit->msg.length);
