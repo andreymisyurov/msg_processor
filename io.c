@@ -86,38 +86,7 @@ int read_pair(FILE* file, DataUnit* unit) {
     return 1;
 }
 
-int parse_file(const char* filename) {
-    FILE* input_file = fopen(filename, "r");
-    if (input_file == NULL) {
-        log_message(LOG_LEVEL_ERROR, "error: Can not open this file: %s.\n", filename);
-        return -1;
-    }
-
-    DataUnit elem;
-    for (;;) {
-        int result = read_pair(input_file, &elem);
-        if (result == 0) {
-            break;
-        }
-        if (result < 0) {
-            log_message(LOG_LEVEL_ERROR, "error: Incorect input data.");
-            abort();
-        }
-        push(&elem);
-    }
-
-    fclose(input_file);
-    return 0;
-}
-
-void write_results_to_file(DataUnit* data_unit, DataUnit* initial_unit, const char* filename) {
-    FILE* output_file = fopen(filename, "w");
-
-    if (output_file == NULL) {
-        log_message(LOG_LEVEL_ERROR, "error: Could not open output file.");
-        abort();
-    }
-
+void write_results_to_file(const DataUnit* data_unit, const DataUnit* initial_unit, FILE* output_file) {
     fprintf(output_file, "Message type: %02X\n", data_unit->msg.type);
     fprintf(output_file, "Initial length: %02X\n", initial_unit->msg.length);
     fprintf(output_file, "Initial CRC-32: %08X\n", initial_unit->msg.crc32);
@@ -131,5 +100,5 @@ void write_results_to_file(DataUnit* data_unit, DataUnit* initial_unit, const ch
     for (int i = 0; i < data_unit->msg.length; ++i) {
         fprintf(output_file, "%02X ", data_unit->msg.payload[i]);
     }
-    fclose(output_file);
+    fprintf(output_file, "\n\n");
 }

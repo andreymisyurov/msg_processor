@@ -1,30 +1,41 @@
-#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #include "data_processor.h"
 #include "io.h"
-#include "stack.h"
 #include "logger.h"
 
-int main() {
+int main(void) {
     set_log_file("log.txt");
-    if (parse_file("data_in.txt") != 0) {
-        log_message(LOG_LEVEL_ERROR, "error: Could not process data.");
-        exit(EXIT_FAILURE);
-    }
-    DataUnit initial_data;
-    memcpy(&initial_data, get_stack_instance()->top->unit, sizeof(DataUnit));
 
-    if (process_pair(get_stack_instance()->top->unit) != 0) {
-        log_message(LOG_LEVEL_ERROR, "error: CRC-32 mismatch! Possible data corruption.");
+    FILE* in = fopen("data_in.txt", "r");
+    FILE* out = fopen("data_out.txt", "w");
+    if (!in || !out) {
+        log_message(LOG_LEVEL_ERROR, "error: Could not open data_in.txt or data_out.txt.");
         exit(EXIT_FAILURE);
     }
 
-    write_results_to_file(get_stack_instance()->top->unit, &initial_data, "data_out.txt");
+    for (;;) {
+        DataUnit unit;
+        int result = read_pair(in, &unit);
+        if (result == 0) {
+            break;
+        }
+        if (result < 0) {
+            log_message(LOG_LEVEL_ERROR, "error: Incorrect input data.");
+            continue;
+        }
 
-    free_stack();
+        DataUnit initial = unit;
+        if (process_pair(&unit) != 0) {
+            log_message(LOG_LEVEL_ERROR, "error: CRC-32 mismatch! Possible data corruption.");
+            continue;
+        }
+        write_results_to_file(&unit, &initial, out);
+    }
+
+    fclose(in);
+    fclose(out);
     close_log_file();
     return 0;
 }
