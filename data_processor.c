@@ -5,10 +5,6 @@
 
 #define POLYNOMIAL 0x04C11DB7
 
-bool cmp_crc32(const DataUnit* data_unit) {
-    return data_unit->msg.crc32 != calculate_crc32(data_unit->msg.payload, data_unit->msg.length);
-}
-
 void add_padding(DataUnit* data_unit) {
     for(; 0 != data_unit->msg.length % 4 ; ++(data_unit->msg.length)) {
         data_unit->msg.payload[data_unit->msg.length] = 0x00;
@@ -47,7 +43,9 @@ void apply_mask_to_tetrads(DataUnit* data_unit) {
 }
 
 int process_pair(DataUnit* data_unit) {
-    if (cmp_crc32(data_unit)) {
+    const Message* msg = &data_unit->msg;
+
+    if (msg->crc32 != calculate_crc32(msg->payload, msg->length)) {
         return -1;
     }
     add_padding(data_unit);
