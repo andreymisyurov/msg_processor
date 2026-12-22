@@ -78,11 +78,8 @@ int read_pair(FILE* file, DataUnit* unit) {
     if (!fgets(line, sizeof(line), file)) {
         return -1;
     }
-    int line_type = handle_msg(line, &pair);
-    if (line_type == LINE_MESSAGE) {
+    if (handle_msg(line, &pair) != LINE_MASK) {
         fseek(file, second_line, SEEK_SET);
-    }
-    if (line_type != LINE_MASK) {
         return -1;
     }
 
