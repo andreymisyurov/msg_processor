@@ -65,11 +65,10 @@ int parse_file(const char* filename, line_handler_func handler) {
         return -1;
     }
 
-    char line[BUFFER_LEN] = {};
-    Stack *data_base = get_stack_instance();
+    char line[BUFFER_LEN] = {0};
     DataUnit elem = {};
 
-    for (uint8_t count = 0; fgets(line, sizeof(line), input_file); ++count) {
+    for ( ; fgets(line, sizeof(line), input_file); ) {
         int check_result_1, check_result_2;
         check_result_1 = handler(line, &elem);
         if (fgets(line, sizeof(line), input_file)) {
