@@ -80,7 +80,8 @@ END_TEST
 START_TEST(process_rejects_bad_crc) {
     DataUnit unit = sample;
     unit.msg.crc32 ^= 1;
-    const DataUnit before = unit;
+    DataUnit before;
+    memcpy(&before, &unit, sizeof(before));
 
     ck_assert_int_eq(process_pair(&unit), -1);
 
@@ -144,7 +145,8 @@ START_TEST(read_rejects_extra_mask) {
     DataUnit unit;
 
     ck_assert_int_eq(read_pair(file, &unit), 1);
-    const DataUnit before = unit;
+    DataUnit before;
+    memcpy(&before, &unit, sizeof(before));
     ck_assert_int_eq(read_pair(file, &unit), -1);
     ck_assert_mem_eq(&unit, &before, sizeof(unit));
     ck_assert_int_eq(read_pair(file, &unit), 1);
@@ -161,6 +163,25 @@ START_TEST(read_last_message_without_mask) {
     ck_assert_int_eq(read_pair(file, &unit), -1);
     ck_assert_int_eq(read_pair(file, &unit), 0);
     fclose(file);
+}
+END_TEST
+
+// Payload of 252 bytes is accepted, 253...255 are rejected
+START_TEST(read_checks_max_length) {
+    for (unsigned length = 252; length <= 255; ++length) {
+        FILE *file = tmpfile();
+        DataUnit unit;
+
+        fprintf(file, "mess=01%02X", length);
+        for (unsigned i = 0; i < length; ++i) {
+            fputs("00", file);
+        }
+        fputs("00000000\n" MASK, file);
+        rewind(file);
+
+        ck_assert_int_eq(read_pair(file, &unit), length == 252 ? 1 : -1);
+        fclose(file);
+    }
 }
 END_TEST
 
@@ -196,6 +217,7 @@ static Suite *io_suite(void) {
     tcase_add_test(read, read_recovers_after_missing_mask);
     tcase_add_test(read, read_rejects_extra_mask);
     tcase_add_test(read, read_last_message_without_mask);
+    tcase_add_test(read, read_checks_max_length);
     suite_add_tcase(suite, read);
     return suite;
 }

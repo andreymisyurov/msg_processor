@@ -28,6 +28,11 @@ int handle_msg(const char* line, DataUnit* value) {
     if (regexec(&message_regex, line, 2, pmatch, 0) == 0) {
         message += pmatch[1].rm_so;
         sscanf(message, "%2hhx%2hhx", &value->msg.type, &value->msg.length);
+        if (value->msg.length > PAYLOAD_MAX) {
+            regfree(&message_regex);
+            regfree(&mask_regex);
+            return -1;
+        }
         message += 4;
         
         for (int i = 0; i < value->msg.length; ++i, message += 2) {

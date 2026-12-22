@@ -4,10 +4,12 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define PAYLOAD_MAX 252
+
 typedef struct Message {
     uint8_t type;
     uint8_t length;
-    uint8_t payload[254];
+    uint8_t payload[PAYLOAD_MAX];
     uint32_t crc32;
 } Message;
 
