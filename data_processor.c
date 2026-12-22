@@ -6,6 +6,7 @@
 #define POLYNOMIAL 0x04C11DB7
 
 void add_padding(DataUnit* data_unit) {
+    assert(data_unit->msg.length <= PAYLOAD_MAX);
     for(; 0 != data_unit->msg.length % 4 ; ++(data_unit->msg.length)) {
         data_unit->msg.payload[data_unit->msg.length] = 0x00;
     }
@@ -16,7 +17,7 @@ uint32_t calculate_crc32(const uint8_t *data, unsigned length) {
     for (size_t i = 0; i < length; ++i) {
         crc ^= ((uint32_t)data[i]) << 24;
         for (int j = 0; j < 8; ++j) {
-            if (crc & 0x80000000) {
+            if (crc & (1u << 31)) {
                 crc = (crc << 1) ^ POLYNOMIAL;
             } else {
                 crc <<= 1;
