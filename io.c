@@ -6,61 +6,57 @@
 
 #include "data_processor.h"
 #include "io.h"
-#include "logger.h"
 
 #define MESSAGE_REGEX "^mess=([0-9A-Fa-f]+)"
 #define MASK_REGEX "^mask=([0-9A-Fa-f]{8})"
-
-enum { LINE_MESSAGE = 1, LINE_MASK = 2 };
 
 static uint8_t hex_to_uint8(const char* hex_str) {
     return (uint8_t)strtol(hex_str, NULL, 16);
 }
 
-int handle_msg(const char* line, DataUnit* value) {
-    int result = -1;
-    regex_t message_regex, mask_regex;
+static int parse_message(const char* line, Message* msg) {
+    regex_t regex;
     regmatch_t pmatch[2];
-    regcomp(&message_regex, MESSAGE_REGEX, REG_EXTENDED);
-    regcomp(&mask_regex, MASK_REGEX, REG_EXTENDED);
-
-    const char* message = line;
-    if (regexec(&message_regex, line, 2, pmatch, 0) == 0) {
-        message += pmatch[1].rm_so;
-        sscanf(message, "%2hhx%2hhx", &value->msg.type, &value->msg.length);
-        if (value->msg.length > PAYLOAD_MAX) {
-            regfree(&message_regex);
-            regfree(&mask_regex);
-            return -1;
-        }
-        message += 4;
-        
-        for (int i = 0; i < value->msg.length; ++i, message += 2) {
-            value->msg.payload[i] = hex_to_uint8((char[]){ message[0], message[1], '\0' });
-        }
-
-        value->msg.crc32 = 0;
-        for (int i = 0; i < 8; ++i, ++message) {
-            uint8_t hex_value = hex_to_uint8((char[]){*message, '\0'});
-            value->msg.crc32 = (value->msg.crc32 << 4) | hex_value;
-        }
-        result = LINE_MESSAGE;
-    } 
-    else if (regexec(&mask_regex, line, 2, pmatch, 0) == 0) {        
-        const char* mask = line + pmatch[1].rm_so;
-        for (int i = 0; i < 4; ++i, mask += 2) {
-            value->mask[i] = hex_to_uint8((char[]){ mask[0], mask[1], '\0' });
-        }
-        result = LINE_MASK;
-    } 
-    else {
-        log_message(LOG_LEVEL_WARNING, "warn: Undefined line: %s", line);
+    regcomp(&regex, MESSAGE_REGEX, REG_EXTENDED);
+    int no_match = regexec(&regex, line, 2, pmatch, 0);
+    regfree(&regex);
+    if (no_match) {
+        return -1;
     }
 
-    regfree(&message_regex);
-    regfree(&mask_regex);
+    const char* hex = line + pmatch[1].rm_so;
+    sscanf(hex, "%2hhx%2hhx", &msg->type, &msg->length);
+    if (msg->length > PAYLOAD_MAX) {
+        return -1;
+    }
+    hex += 4;
 
-    return result;
+    for (int i = 0; i < msg->length; ++i, hex += 2) {
+        msg->payload[i] = hex_to_uint8((char[]){ hex[0], hex[1], '\0' });
+    }
+
+    msg->crc32 = 0;
+    for (int i = 0; i < 8; ++i, ++hex) {
+        msg->crc32 = (msg->crc32 << 4) | hex_to_uint8((char[]){ *hex, '\0' });
+    }
+    return 0;
+}
+
+static int parse_mask(const char* line, uint8_t mask[4]) {
+    regex_t regex;
+    regmatch_t pmatch[2];
+    regcomp(&regex, MASK_REGEX, REG_EXTENDED);
+    int no_match = regexec(&regex, line, 2, pmatch, 0);
+    regfree(&regex);
+    if (no_match) {
+        return -1;
+    }
+
+    const char* hex = line + pmatch[1].rm_so;
+    for (int i = 0; i < 4; ++i, hex += 2) {
+        mask[i] = hex_to_uint8((char[]){ hex[0], hex[1], '\0' });
+    }
+    return 0;
 }
 
 int read_pair(FILE* file, DataUnit* unit) {
@@ -70,7 +66,7 @@ int read_pair(FILE* file, DataUnit* unit) {
     if (!fgets(line, sizeof(line), file)) {
         return 0;
     }
-    if (handle_msg(line, &pair) != LINE_MESSAGE) {
+    if (0 != parse_message(line, &pair.msg)) {
         return -1;
     }
 
@@ -78,7 +74,7 @@ int read_pair(FILE* file, DataUnit* unit) {
     if (!fgets(line, sizeof(line), file)) {
         return -1;
     }
-    if (handle_msg(line, &pair) != LINE_MASK) {
+    if (0 != parse_mask(line, pair.mask)) {
         fseek(file, second_line, SEEK_SET);
         return -1;
     }
