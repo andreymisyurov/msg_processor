@@ -108,16 +108,16 @@ int read_pair(FILE* file, DataUnit* unit) {
 void write_results_to_file(const DataUnit* data_unit, const DataUnit* initial_unit, FILE* output_file) {
     fprintf(output_file, "Message type: %02X\n", data_unit->msg.type);
     fprintf(output_file, "Initial length: %02X\n", initial_unit->msg.length);
-    fprintf(output_file, "Initial CRC-32: %08X\n", initial_unit->msg.crc32);
     fprintf(output_file, "Initial data bytes: ");
     for (int i = 0; i < initial_unit->msg.length; ++i) {
         fprintf(output_file, "%02X ", initial_unit->msg.payload[i]);
     }
-    fprintf(output_file, "\nModified length: %02X\n", data_unit->msg.length);
-    fprintf(output_file, "Modified CRC-32: %08X\n", data_unit->msg.crc32);
+    fprintf(output_file, "\nInitial CRC-32: %08X\n", initial_unit->msg.crc32);
+
+    fprintf(output_file, "Modified length: %02X\n", data_unit->msg.length);
     fprintf(output_file, "Modified data bytes with mask: ");
     for (int i = 0; i < data_unit->msg.length; ++i) {
         fprintf(output_file, "%02X ", data_unit->msg.payload[i]);
     }
-    fprintf(output_file, "\n\n");
+    fprintf(output_file, "\nModified CRC-32: %08X\n\n", data_unit->msg.crc32);
 }

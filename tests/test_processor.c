@@ -204,6 +204,32 @@ START_TEST(read_rejects_malformed) {
 }
 END_TEST
 
+// Fields go in the order required by the task, a blank line ends the block
+START_TEST(write_fields_in_order) {
+    const char *expected =
+        "Message type: 01\n"
+        "Initial length: 0A\n"
+        "Initial data bytes: 00 11 22 33 44 55 66 77 88 99 \n"
+        "Initial CRC-32: 62B1A5F1\n"
+        "Modified length: 0C\n"
+        "Modified data bytes with mask: FF EE DD CC 44 55 66 77 77 66 FF FF \n"
+        "Modified CRC-32: ECC94674\n"
+        "\n";
+    char text[1024] = {0};
+    DataUnit unit = sample;
+    FILE *file = tmpfile();
+
+    ck_assert_ptr_nonnull(file);
+    ck_assert_int_eq(process_pair(&unit), 0);
+    write_results_to_file(&unit, &sample, file);
+    rewind(file);
+    fread(text, 1, sizeof(text) - 1, file);
+
+    ck_assert_str_eq(text, expected);
+    fclose(file);
+}
+END_TEST
+
 static Suite *processor_suite(void) {
     Suite *suite = suite_create("processor");
     TCase *crc = tcase_create("crc32");
@@ -239,6 +265,10 @@ static Suite *io_suite(void) {
     tcase_add_test(read, read_checks_max_length);
     tcase_add_loop_test(read, read_rejects_malformed, 0, sizeof(malformed) / sizeof(malformed[0]));
     suite_add_tcase(suite, read);
+
+    TCase *write = tcase_create("write_results");
+    tcase_add_test(write, write_fields_in_order);
+    suite_add_tcase(suite, write);
     return suite;
 }
 
