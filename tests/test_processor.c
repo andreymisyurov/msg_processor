@@ -191,8 +191,23 @@ static const char *const malformed[] = {
     "mess=01031111111185486D6F\n" MASK,     // length is less than payload
     "mess=01041111111185486D6FAA\n" MASK,   // extra byte after CRC
     "mess=01041111111185486D6FZZ\n" MASK,   // not hex after CRC
+    "mess=0104111G111185486D6F\n" MASK,     // not hex inside payload
     MESS_1 "mask=010203040\n",              // mask is longer than 32 bits
+    MESS_1 "mask=0102\n",                   // mask is shorter than 32 bits
 };
+
+// Lowercase hex is the same data as uppercase
+START_TEST(read_accepts_lowercase_hex) {
+    FILE *file = file_with("mess=01041111111185486d6f\n" "mask=0a0b0c0d\n");
+    const uint8_t mask[4] = {0x0A, 0x0B, 0x0C, 0x0D};
+    DataUnit unit;
+
+    ck_assert_int_eq(read_pair(file, &unit), 1);
+    ck_assert_uint_eq(unit.msg.crc32, 0x85486D6F);
+    ck_assert_mem_eq(unit.mask, mask, sizeof(mask));
+    fclose(file);
+}
+END_TEST
 
 // Malformed lines are rejected
 START_TEST(read_rejects_malformed) {
@@ -263,6 +278,7 @@ static Suite *io_suite(void) {
     tcase_add_test(read, read_rejects_extra_mask);
     tcase_add_test(read, read_last_message_without_mask);
     tcase_add_test(read, read_checks_max_length);
+    tcase_add_test(read, read_accepts_lowercase_hex);
     tcase_add_loop_test(read, read_rejects_malformed, 0, sizeof(malformed) / sizeof(malformed[0]));
     suite_add_tcase(suite, read);
 
